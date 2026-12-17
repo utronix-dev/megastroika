@@ -91,7 +91,7 @@ function action(n){
  update();draw();
 }
 function interact(){if(stage>=2&&stage<=4&&cargo){if(!cargo.carried){if(Math.abs(craneX-cargo.x)<130&&Math.abs(hookY-cargo.y)<150){cargo.carried=true;msg('Груз поднят. Перенеси его к месту установки.','good')}else msg('Подведи крюк ближе к грузу.','bad')}else action(2)}else action(0);update();draw()}
-function moveVehicle(dx,dy){if(vehicle==='crane'){craneX=Math.max(130,Math.min(880,craneX+dx*22));hookY=Math.max(80,Math.min(455,hookY+dy*20));if(cargo?.carried){cargo.x=craneX;cargo.y=hookY+55}}else{excX=Math.max(70,Math.min(920,excX+dx*25));excY=Math.max(290,Math.min(360,excY+dy*10)}draw()}
+function moveVehicle(dx,dy){if(vehicle==='crane'){craneX=Math.max(130,Math.min(880,craneX+dx*22));hookY=Math.max(80,Math.min(455,hookY+dy*20));if(cargo?.carried){cargo.x=craneX;cargo.y=hookY+55}}else{excX=Math.max(70,Math.min(920,excX+dx*25));excY=Math.max(290,Math.min(360,excY+dy*10))}draw()}
 function reset(){stage=0;vehicle='exc';excX=150;craneX=180;hookY=180;cargo=null;dug=[false,false];poured=[false,false];columns=[false,false];beams=[false,false];deck=false;quality=100;budget=100;done=false;$('act1').onclick=()=>action(0);selectVehicle('exc');msg('Новая стройка началась. Разработай два котлована.');update();draw()}
 window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')moveVehicle(-1,0);if(e.key==='ArrowRight')moveVehicle(1,0);if(e.key==='ArrowUp')moveVehicle(0,-1);if(e.key==='ArrowDown')moveVehicle(0,1);if(e.key===' ')interact()}if(e.key==='1')selectVehicle('exc');if(e.key==='2')selectVehicle('mix');if(e.key==='3')selectVehicle('crane')});
 function draw(){
