@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мегастройка — симулятор строительства моста</title>
+<style>
+:root{--bg:#091321;--panel:#13243a;--panel2:#1a304b;--line:#35516f;--txt:#edf5ff;--muted:#a8bad0;--cyan:#56d9e8;--gold:#ffd166;--green:#67d69b;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#254766,#0a1422 58%);color:var(--txt);font:15px/1.45 system-ui,Segoe UI,Arial}
+main{max-width:1280px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--cyan);font-weight:900}h1{font-size:clamp(25px,4vw,39px);margin:3px 0}.muted{color:var(--muted)}.pill{border:1px solid var(--line);border-radius:30px;padding:7px 12px;color:var(--muted);font-size:12px;background:#0d1a2a}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;margin-top:14px}.panel{background:linear-gradient(150deg,#162a42,#101d2f);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 18px 45px #0004}
+canvas{display:block;width:100%;height:auto;border-radius:12px;background:#9bc7d4;touch-action:none}
+.hud{display:flex;gap:8px;flex-wrap:wrap;margin:10px 2px}.meter{height:9px;background:#263d57;border-radius:30px;overflow:hidden;margin:9px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .25s}
+h2{font-size:17px;margin:5px 0 9px}.task{border:1px solid #385675;background:#1a304a;border-radius:13px;padding:12px;margin-bottom:12px}.task .eyebrow{margin-bottom:5px}.task p{margin:5px 0;color:var(--muted);font-size:13px}
+button{font:inherit;font-weight:750;border-radius:11px;border:1px solid #476584;background:#203954;color:var(--txt);padding:10px 12px;cursor:pointer;min-height:42px}button:hover{border-color:var(--cyan);filter:brightness(1.1)}button:disabled{opacity:.38;cursor:not-allowed}.primary{background:var(--cyan);color:#07131d;border:0}.gold{background:#e6b94f;color:#211907;border:0}.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.btns .wide{grid-column:1/-1}.btns button.active{outline:2px solid var(--gold);border-color:var(--gold)}
+.note{padding:11px;border-radius:11px;background:#0b1828;color:var(--muted);font-size:13px;min-height:58px;margin-top:12px;border:1px solid #263e59}.note.good{color:#a7f0c8;border-color:#28664e}.note.bad{color:#ffc0c0;border-color:#743d49}
+.controls{font-size:12px;line-height:1.7;color:var(--muted);margin-top:12px}.controls b{color:var(--txt)}.toolrow{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.toolrow button{flex:1;min-width:100px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.stat{background:#0c1929;border:1px solid #263e59;border-radius:11px;padding:9px}.stat b{display:block;color:var(--gold);font-size:20px}.stat small{color:var(--muted);font-size:11px}
+.overlay{position:fixed;inset:0;background:#050c16d9;display:grid;place-items:center;padding:18px;z-index:5}.modal{max-width:570px;width:100%;background:#14263e;border:1px solid #496987;border-radius:20px;padding:24px;box-shadow:0 25px 80px #0009}.modal h2{font-size:27px}.modal p{color:var(--muted);line-height:1.65}.hidden{display:none!important}
+.mobilepad{display:none}.mobilepad button{min-height:48px}
+@media(max-width:850px){main{padding:12px}.grid{grid-template-columns:1fr}.side{order:2}.mobilepad{display:block}.controls.desktop{display:none}.stats{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body><main>
+<div class="top"><div><div class="eyebrow">ИНЖЕНЕРНЫЙ СИМУЛЯТОР • ПРОЕКТ №01</div><h1>МЕГАСТРОЙКА: мост через реку</h1><div class="muted">Управляй техникой. Строй по этапам. Сдай объект.</div></div><div class="pill" id="stagePill">ЭТАП 1 / 6</div></div>
+<div class="grid">
+<section class="panel">
+ <canvas id="scene" width="1000" height="570" aria-label="Игровая площадка строительства моста"></canvas>
+ <div class="hud"><span class="pill" id="vehicle">Техника: экскаватор</span><span class="pill" id="cargo">Груз: отсутствует</span><span class="pill" id="funds">Бюджет: 100%</span></div>
+ <div class="meter"><i id="bar"></i></div>
+ <div class="mobilepad"><div class="btns">
+  <button onclick="moveVehicle(-1,0)">← Влево</button><button onclick="moveVehicle(1,0)">Вправо →</button>
+  <button onclick="moveVehicle(0,-1)">↑ Вверх / поднять</button><button onclick="moveVehicle(0,1)">↓ Вниз / опустить</button>
+  <button class="wide gold" onclick="interact()">ДЕЙСТВИЕ / ВЗЯТЬ / ОТПУСТИТЬ</button>
+ </div></div>
+</section>
+<aside class="panel side">
+ <div class="task"><div class="eyebrow">ТЕКУЩЕЕ ЗАДАНИЕ</div><h2 id="taskTitle">Разработка основания</h2><p id="taskDesc">Экскаватором подготовь площадки под фундаменты двух опор.</p><p id="taskHint">Выбери экскаватор и выполни разработку грунта в двух отмеченных местах.</p></div>
+ <h2>Техника и действия</h2>
+ <div class="toolrow"><button id="excBtn" class="active" onclick="selectVehicle('exc')">Экскаватор</button><button id="mixBtn" onclick="selectVehicle('mix')">Бетономешалка</button><button id="craneBtn" onclick="selectVehicle('crane')">Башенный кран</button></div>
+ <div class="btns" id="actions"><button class="wide primary" id="act1" onclick="action(0)">Копать котлован</button><button id="act2" onclick="action(1)">—</button><button id="act3" onclick="action(2)">—</button><button id="act4" class="wide" onclick="action(3)">—</button></div>
+ <div class="note" id="message">Начни с подготовки грунта. Следи за подсказками и отмеченными зонами.</div>
+ <div class="stats"><div class="stat"><b id="done">0/6</b><small>этапов</small></div><div class="stat"><b id="quality">100%</b><small>качество</small></div><div class="stat"><b id="cash">100</b><small>бюджет</small></div></div>
+ <div class="controls desktop"><b>Управление:</b><br>← / → — перемещать технику или крановую тележку<br>↑ / ↓ — поднимать и опускать рабочий орган / крюк<br>Пробел — выполнить действие: копать, залить, взять или отпустить груз<br>Клавиши 1, 2, 3 — выбрать экскаватор, бетономешалку, кран</div>
+ <button style="width:100%;margin-top:12px" onclick="help()">Инструкция</button>
+</aside></div></main>
+<div class="overlay" id="intro"><div class="modal"><div class="eyebrow">СИМУЛЯТОР СТРОИТЕЛЬСТВА</div><h2>Тебе доверили строительство моста!</h2><p>Пройди шесть этапов: разработай грунт, залей фундаменты, установи опоры, смонтируй балки, уложи дорожный настил и проведи приёмку.</p><p><b>Игровая механика:</b> выбирай нужную машину. Перемещай её стрелками или нажимай на сцену. В нужной зоне нажимай пробел или кнопку действия. Краном грузы нужно сначала зацепить, затем перенести к месту монтажа и отпустить.</p><button class="primary" style="width:100%" onclick="closeIntro()">НАЧАТЬ СТРОИТЕЛЬСТВО</button></div></div>
+<script>
+const c=document.getElementById('scene'),x=c.getContext('2d');
+let stage=0,vehicle='exc',excX=150,excY=320,toolY=0,craneX=180,hookY=180,cargo=null;
+let dug=[false,false],poured=[false,false],columns=[false,false],beams=[false,false],deck=false,quality=100,budget=100,done=false;
+const tasks=[
+ ['Разработка основания','Экскаватором подготовь площадки под фундаменты двух опор.','Перемести экскаватор к каждой пунктирной зоне и нажми «Копать котлован».'],
+ ['Заливка фундаментов','Бетономешалкой залей два подготовленных фундамента.','Выбери бетономешалку, подъедь к каждой зоне и нажми «Залить бетон».'],
+ ['Монтаж опор','Краном установи две железобетонные опоры на фундаменты.','Выбери кран. Зацепи опору пробелом, перенеси к фундаменту и отпусти.'],
+ ['Монтаж пролётных балок','Установи две несущие балки на оголовки опор.','Краном зацепи балку, перенеси над рекой и аккуратно опусти.'],
+ ['Устройство дорожного полотна','Уложи дорожные плиты и сформируй проезжую часть.','Краном установи дорожный настил на пролётное строение.'],
+ ['Приёмка сооружения','Проведи визуальную проверку и сдай мост.','Нажми «Проверить конструкцию», затем «Сдать мост».']
+];
+const $=id=>document.getElementById(id);
+function msg(t,k=''){ $('message').textContent=t;$('message').className='note '+k}
+function closeIntro(){$('intro').classList.add('hidden');draw()}
+function help(){$('intro').classList.remove('hidden')}
+function selectVehicle(v){vehicle=v;['exc','mix','crane'].forEach(id=>$(id+'Btn').classList.toggle('active',id===v));$('vehicle').textContent='Техника: '+({exc:'экскаватор',mix:'бетономешалка',crane:'башенный кран'}[v]);draw();update()}
+function stageProgress(){return [dug.every(Boolean),poured.every(Boolean),columns.every(Boolean),beams.every(Boolean),deck,done].filter(Boolean).length}
+function update(){
+ $('stagePill').textContent='ЭТАП '+Math.min(stage+1,6)+' / 6';$('taskTitle').textContent=tasks[stage]?.[0]||'Мост построен';$('taskDesc').textContent=tasks[stage]?.[1]||'Объект успешно сдан.';$('taskHint').textContent=tasks[stage]?.[2]||'Поздравляем!';
+ $('bar').style.width=(stageProgress()/6*100)+'%';$('done').textContent=stageProgress()+'/6';$('quality').textContent=quality+'%';$('cash').textContent=budget;$('funds').textContent='Бюджет: '+budget+'%';$('cargo').textContent='Груз: '+(cargo?cargo.name:'отсутствует');
+ let labels=[
+ ['Копать котлован','—','—','—'],
+ ['Залить бетон','—','—','—'],
+ [columns[0]?'Опора 1 готова':'Взять опору 1',columns[1]?'Опора 2 готова':'Взять опору 2','Отпустить груз','—'],
+ [beams[0]?'Балка 1 готова':'Взять балку 1',beams[1]?'Балка 2 готова':'Взять балку 2','Отпустить груз','—'],
+ [deck?'Настил уложен':'Взять дорожный настил','Отпустить груз','—','—'],
+ ['Проверить конструкцию','Сдать мост','—','—']
+ ][stage];
+ for(let i=0;i<4;i++){let b=$('act'+(i+1));b.textContent=labels[i];b.disabled=labels[i]==='—'||(stage===2&&columns[i])||(stage===3&&beams[i])||(stage===4&&deck)||(stage===5&&done&&i===0)}
+}
+function advance(){stage++;cargo=null;selectVehicle(stage===0?'exc':stage===1?'mix':'crane');update();draw()}
+function action(n){
+ if(stage===0){if(vehicle!=='exc'){msg('Для разработки грунта нужен экскаватор.','bad');return}let i=excX<500?0:1;if(Math.abs(excX-(i?720:300))>100){msg('Подъедь экскаватором к отмеченной зоне котлована.','bad');return}if(!dug[i]){dug[i]=true;budget-=4;msg('Котлован разработан. '+(dug.every(Boolean)?'Обе площадки готовы — переходи к бетонированию.':'Перейди ко второй площадке.'),'good');if(dug.every(Boolean))advance()} }
+ else if(stage===1){if(vehicle!=='mix'){msg('Для заливки выбери бетономешалку.','bad');return}let i=excX<500?0:1;if(Math.abs(excX-(i?720:300))>110){msg('Подъедь к фундаментной площадке.','bad');return}if(!poured[i]){if(!dug[i]){msg('Сначала нужно разработать котлован.','bad');return}poured[i]=true;budget-=5;msg('Бетон залит. '+(poured.every(Boolean)?'Фундаменты готовы!':'Остался второй фундамент.'),'good');if(poured.every(Boolean))advance()}}
+ else if(stage===2||stage===3||stage===4){if(vehicle!=='crane'){msg('Для монтажных работ нужен башенный кран.','bad');return}
+  if(!cargo){let type=stage===2?'column':stage===3?'beam':'deck';let idx=stage===2?columns.findIndex(v=>!v):stage===3?beams.findIndex(v=>!v):0;if(stage===4&&deck)return;if(idx<0)return;cargo={type,idx,name:type==='column'?'Железобетонная опора':type==='beam'?'Пролётная балка':'Дорожная плита',carried:false,x:160+idx*90,y:380};msg('Груз подготовлен. Подведи крюк к грузу и нажми ПРОБЕЛ.');}
+  else if(!cargo.carried){if(Math.abs(craneX-cargo.x)<100&&Math.abs(hookY-cargo.y)<120){cargo.carried=true;msg('Груз зацеплен. Перемести его в монтажную зону и отпусти пробел.','good')}else msg('Крюк не над грузом. Перемести кран ближе к грузу и опусти крюк.','bad')}
+  else{let ok=false;if(stage===2)ok=craneX>(cargo.idx===0?290:680)&&craneX<(cargo.idx===0?410:800)&&hookY>220&&hookY<410;
+   if(stage===3)ok=craneX>390&&craneX<650&&hookY>140&&hookY<310;
+   if(stage===4)ok=craneX>380&&craneX<650&&hookY>100&&hookY<260;
+   if(!ok){quality=Math.max(55,quality-5);budget=Math.max(0,budget-3);msg('Груз пока не над монтажной зоной. Перемести его точнее. Качество снижено.','bad');update();return}
+   if(stage===2)columns[cargo.idx]=true;if(stage===3)beams[cargo.idx]=true;if(stage===4)deck=true;budget=Math.max(0,budget-4);cargo=null;msg('Элемент установлен!','good');if((stage===2&&columns.every(Boolean))||(stage===3&&beams.every(Boolean))||(stage===4&&deck))advance();
+  }
+ }
+ else if(stage===5){if(n===0){msg('Осмотр выполнен: проверь целостность опор, пролётных балок и настила. В учебной игре все элементы на месте.','good')}else if(n===1){done=true;msg('Мост принят в эксплуатацию! Отличная работа, инженер.','good');$('taskTitle').textContent='ОБЪЕКТ СДАН';$('taskDesc').textContent='Ты завершил строительство моста.';$('taskHint').textContent='Нажми «Новая стройка», чтобы начать заново.';$('act1').textContent='Новая стройка';$('act1').disabled=false;$('act1').onclick=reset;$('act2').disabled=true;$('act3').disabled=true;$('act4').disabled=true;}}
+ update();draw();
+}
+function interact(){if(stage>=2&&stage<=4&&cargo){if(!cargo.carried){if(Math.abs(craneX-cargo.x)<130&&Math.abs(hookY-cargo.y)<150){cargo.carried=true;msg('Груз поднят. Перенеси его к месту установки.','good')}else msg('Подведи крюк ближе к грузу.','bad')}else action(2)}else action(0);update();draw()}
+function moveVehicle(dx,dy){if(vehicle==='crane'){craneX=Math.max(130,Math.min(880,craneX+dx*22));hookY=Math.max(80,Math.min(455,hookY+dy*20));if(cargo?.carried){cargo.x=craneX;cargo.y=hookY+55}}else{excX=Math.max(70,Math.min(920,excX+dx*25));excY=Math.max(290,Math.min(360,excY+dy*10)}draw()}
+function reset(){stage=0;vehicle='exc';excX=150;craneX=180;hookY=180;cargo=null;dug=[false,false];poured=[false,false];columns=[false,false];beams=[false,false];deck=false;quality=100;budget=100;done=false;$('act1').onclick=()=>action(0);selectVehicle('exc');msg('Новая стройка началась. Разработай два котлована.');update();draw()}
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')moveVehicle(-1,0);if(e.key==='ArrowRight')moveVehicle(1,0);if(e.key==='ArrowUp')moveVehicle(0,-1);if(e.key==='ArrowDown')moveVehicle(0,1);if(e.key===' ')interact()}if(e.key==='1')selectVehicle('exc');if(e.key==='2')selectVehicle('mix');if(e.key==='3')selectVehicle('crane')});
+function draw(){
+ x.clearRect(0,0,1000,570);let sky=x.createLinearGradient(0,0,0,570);sky.addColorStop(0,'#8fc5dc');sky.addColorStop(.55,'#d4e3d7');sky.addColorStop(1,'#738b78');x.fillStyle=sky;x.fillRect(0,0,1000,570);
+ x.fillStyle='#6b9a83';x.beginPath();x.moveTo(0,280);x.lineTo(150,155);x.lineTo(300,280);x.lineTo(470,160);x.lineTo(660,280);x.lineTo(830,170);x.lineTo(1000,280);x.fill();
+ x.fillStyle='#fff';[[170,85],[205,75],[235,88],[710,95],[745,82],[780,96]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,18,0,7);x.fill()});
+ x.fillStyle='#2582a1';x.fillRect(0,385,1000,185);x.strokeStyle='#72c9d7';x.lineWidth=3;for(let a=0;a<1000;a+=100){x.beginPath();x.moveTo(a,430+(a%3)*7);x.lineTo(a+55,430+(a%3)*7);x.stroke()}
+ x.fillStyle='#a58e69';x.fillRect(0,330,1000,60);x.fillStyle='#68865a';x.fillRect(0,325,1000,9);
+ for(let i=0;i<2;i++){let bx=i?700:300;x.fillStyle='#667f90';if(poured[i]){x.fillRect(bx-54,310,108,22);x.fillStyle='#b6c6cc';x.fillRect(bx-48,304,96,8)}else if(dug[i]){x.fillStyle='#786b58';x.fillRect(bx-48,328,96,22)}}
+ if(columns[0]){x.fillStyle='#bdcbd0';x.fillRect(275,210,50,100);x.fillStyle='#8da4ae';x.fillRect(275,210,50,9)}if(columns[1]){x.fillStyle='#bdcbd0';x.fillRect(675,210,50,100);x.fillStyle='#8da4ae';x.fillRect(675,210,50,9)}
+ if(beams[0]){x.fillStyle='#d7a84f';x.fillRect(300,195,200,22);x.fillStyle='#a77c36';x.fillRect(300,195,200,5)}if(beams[1]){x.fillStyle='#d7a84f';x.fillRect(500,195,200,22);x.fillStyle='#a77c36';x.fillRect(500,195,200,5)}
+ if(deck){x.fillStyle='#465767';x.fillRect(285,170,430,27);x.fillStyle='#f4d16a';x.fillRect(480,182,45,4);x.fillStyle='#d8e3e9';for(let a=310;a<700;a+=55)x.fillRect(a,174,3,7)}
+ x.font='bold 14px system-ui';x.fillStyle='#203b4d';x.fillText('СТРОЙПЛОЩАДКА',22,28);x.font='12px system-ui';x.fillText('РУСЛО РЕКИ',830,540);
+ if(stage===0||stage===1){[300,700].forEach(a=>{x.strokeStyle=stage===0?'#e9a92c':'#45cddd';x.lineWidth=3;x.setLineDash([8,6]);x.strokeRect(a-48,300,96,55);x.setLineDash([]);x.fillStyle='#19374b';x.fillText(stage===0?'КОТЛОВАН':'ФУНДАМЕНТ',a-44,292)})}
+ x.fillStyle='#344b61';x.fillRect(80,312,115,20);x.fillStyle='#e2a52f';x.fillRect(125,100,25,215);x.fillRect(90,91,640,15);x.fillStyle='#b77c1f';x.fillRect(125,83,25,17);x.strokeStyle='#a87521';x.lineWidth=3;for(let a=170;a<720;a+=50){x.beginPath();x.moveTo(a,91);x.lineTo(a+35,106);x.stroke()}
+ x.fillStyle='#263c50';x.fillRect(craneX-17,88,34,21);x.strokeStyle='#273c4c';x.lineWidth=3;x.beginPath();x.moveTo(craneX,109);x.lineTo(craneX,hookY);x.stroke();x.strokeStyle='#f1c45d';x.lineWidth=4;x.beginPath();x.moveTo(craneX-9,hookY);x.lineTo(craneX+9,hookY);x.lineTo(craneX+9,hookY+13);x.stroke();
+ if(vehicle==='exc'){let a=excX;x.fillStyle='#e4a52c';x.fillRect(a-42,excY-25,82,34);x.fillStyle='#354a5d';x.fillRect(a-35,excY+7,75,13);x.fillStyle='#e4a52c';x.fillRect(a-5,excY-57,15,35);x.fillRect(a-2,excY-63,40,13);x.strokeStyle='#34485b';x.lineWidth=8;x.beginPath();x.moveTo(a+20,excY-55);x.lineTo(a+48,excY-25);x.lineTo(a+62,excY-8);x.stroke();x.fillStyle='#5a6570';x.fillRect(a+55,excY-7,24,9)}
+ if(vehicle==='mix'){let a=excX;x.fillStyle='#30465b';x.fillRect(a-55,excY-18,120,35);x.fillStyle='#d9e3e8';x.beginPath();x.ellipse(a+5,excY-22,33,22,-.25,0,Math.PI*2);x.fill();x.strokeStyle='#718b99';x.lineWidth=4;x.stroke();x.fillStyle='#e2a52f';x.fillRect(a-45,excY+15,20,12);x.fillRect(a+35,excY+15,20,12);x.fillStyle='#e9f1f4';x.fillRect(a+50,excY-5,24,6)}
+ if(vehicle==='crane'){x.fillStyle='#e2a52f';x.fillRect(95,300,30,30);x.fillStyle='#263c50';x.fillRect(86,327,50,12)}
+ if(cargo){let a=cargo.carried?craneX:cargo.x,b=cargo.carried?hookY+55:cargo.y;x.save();if(cargo.type==='column'){x.fillStyle='#bdcbd0';x.fillRect(a-18,b-58,36,116);x.strokeStyle='#718895';x.strokeRect(a-18,b-58,36,116)}if(cargo.type==='beam'){x.fillStyle='#d7a84f';x.fillRect(a-90,b-11,180,22)}if(cargo.type==='deck'){x.fillStyle='#465767';x.fillRect(a-110,b-14,220,28)}x.restore()}
+ x.fillStyle='#0b1b2bbd';x.fillRect(18,42,310,34);x.fillStyle='#fff';x.font='bold 14px system-ui';x.fillText(tasks[stage]?.[0]||'Мост готов',30,64);
+}
+function movePointer(e){let r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*1000,py=(e.clientY-r.top)/r.height*570;if(vehicle==='crane'){craneX=Math.max(130,Math.min(880,px));hookY=Math.max(80,Math.min(455,py));if(cargo?.carried){cargo.x=craneX;cargo.y=hookY+55}}else{excX=Math.max(60,Math.min(930,px));excY=330}draw()}
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);movePointer(e)});c.addEventListener('pointermove',e=>{if(e.buttons)movePointer(e)});
+update();draw();
+</script></body></html>
